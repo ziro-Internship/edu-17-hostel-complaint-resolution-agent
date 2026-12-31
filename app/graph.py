@@ -1,7 +1,6 @@
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 from langgraph.checkpoint.memory import MemorySaver
 from langgraph.graph import END, START, StateGraph
-from langgraph.types import interrupt
 
 from app.rag import search_hostel_policy
 from app.state import AgentState
@@ -187,7 +186,7 @@ def route_after_sla(state: AgentState) -> str:
     return "send_reply"
 
 
-# --- Starter LLM tool-calling graph (keeps tests/test_graph.py & tests/test_api.py passing) ---
+# --- LLM tool-calling graph (used by FastAPI /chat & /approve and CI tests) ---
 
 def _build_llm_graph(llm, checkpointer=None):
     bound = llm.bind_tools(TOOLS) if hasattr(llm, "bind_tools") else llm
@@ -245,12 +244,17 @@ def _build_llm_graph(llm, checkpointer=None):
     workflow.add_edge("tools", "agent")
     return workflow.compile(checkpointer=checkpointer or MemorySaver())
 
-# --- Public builder (supports both modes) ---
+
+# --- Public builders ---
 
 def build_graph(llm=None, checkpointer=None):
-    if llm is not None:
-        return _build_llm_graph(llm, checkpointer=checkpointer)
+    if llm is None:
+        from app.llm import OfflineLLM
+        llm = OfflineLLM()
+    return _build_llm_graph(llm, checkpointer=checkpointer)
 
+
+def build_hostel_graph(checkpointer=None):
     workflow = StateGraph(AgentState)
 
     workflow.add_node("identify_student", identify_student_node)
@@ -306,28 +310,32 @@ def build_graph(llm=None, checkpointer=None):
 graph = build_graph()
 
 
-class _DefaultRouterGraph:
-    """Routes API/demo messages cleanly to pending_action when 'send <name>: <msg>' is used."""
-
-    def __init__(self, inner_graph):
-        self._inner = inner_graph
-
-    def invoke(self, state: dict, config=None):
-        messages = state.get("messages") or []
-        raw = state.get("raw_message") or (str(messages[-1].content) if messages else "")
-        if raw.lower().startswith("send ") and ":" in raw and not state.get("whatsapp_number"):
-            recipient, msg = raw[5:].split(":", 1)
-            return {
-                **state,
-                "pending_action": {
-                    "name": "send_message",
-                    "args": {"recipient": recipient.strip(), "message": msg.strip()},
-                },
-            }
-        return self._inner.invoke(state, config=config)
-
-    def __getattr__(self, name):
-        return getattr(self._inner, name)
-
-
-graph = _DefaultRouterGraph(build_graph())
+if __name__ == "__main__":
+    hostel_graph = build_hostel_graph()
+    config = {"configurable": {"thread_id": "student-demo-1"}}
+    initial_state: AgentState = {
+        "messages": [HumanMessage(content="No water supply in bathroom since 6 AM.")],
+        "whatsapp_number": "+919876543210",
+        "raw_message": "No water supply in bathroom since 6 AM.",
+        "student_id": None,
+        "hostel_block": None,
+        "room_number": None,
+        "category": None,
+        "priority": None,
+        "requires_human_approval": False,
+        "policy_context": None,
+        "ticket_id": None,
+        "assigned_staff_id": None,
+        "status": "open",
+        "sla_due_at": None,
+        "sla_breached": False,
+        "pending_action": None,
+        "approved": None,
+        "final_reply": None,
+    }
+    final_state = hostel_graph.invoke(initial_state, config=config)
+    print("Status:", final_state["status"])
+    print("Ticket ID:", final_state["ticket_id"])
+    print("Policy Context:\n", final_state["policy_context"])
+    print("Reply:", final_state["final_reply"])
+    print("Messages in memory:", len(final_state["messages"]))
