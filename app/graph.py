@@ -1,9 +1,11 @@
-from langchain_core.messages import AIMessage, HumanMessage
+from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 from langgraph.checkpoint.memory import MemorySaver
 from langgraph.graph import END, START, StateGraph
+from langgraph.types import interrupt
 
 from app.rag import search_hostel_policy
 from app.state import AgentState
+from app.tools import NEEDS_APPROVAL, TOOLS
 from app.tools.action_tools import (
     assign_staff,
     check_sla,
@@ -14,29 +16,41 @@ from app.tools.action_tools import (
 )
 from app.tools.lookup_tools import get_staff_by_role, identify_student
 
+TOOLS_BY_NAME = {t.name if hasattr(t, "name") else t.__name__: t for t in TOOLS}
 
-# --- Nodes ---
+
+# --- Hostel complaint nodes (RAG + workflow) ---
 
 def identify_student_node(state: AgentState) -> dict:
-    student = identify_student(state["whatsapp_number"])
-    incoming = HumanMessage(content=state["raw_message"])
+    whatsapp = state.get("whatsapp_number") or ""
+    raw_msg = state.get("raw_message") or ""
+    if not raw_msg and state.get("messages"):
+        raw_msg = str(state["messages"][-1].content)
+
+    student = identify_student(whatsapp) if whatsapp else None
+    updates: dict = {"raw_message": raw_msg}
     if not student:
-        return {
-            "messages": [incoming],
-            "student_id": None,
-            "hostel_block": None,
-            "room_number": None,
-        }
-    return {
-        "messages": [incoming],
-        "student_id": student["id"],
-        "hostel_block": student["hostel_block"],
-        "room_number": student["room_number"],
-    }
+        updates.update(
+            {
+                "student_id": None,
+                "hostel_block": None,
+                "room_number": None,
+            }
+        )
+    else:
+        updates.update(
+            {
+                "student_id": student["id"],
+                "hostel_block": student["hostel_block"],
+                "room_number": student["room_number"],
+            }
+        )
+    return updates
 
 
 def classify_complaint_node(state: AgentState) -> dict:
-    result = classify_complaint(state["raw_message"])
+    raw_msg = state.get("raw_message") or ""
+    result = classify_complaint(raw_msg)
     requires_approval = result["requires_human_approval"]
     return {
         "category": result["category"],
@@ -53,7 +67,7 @@ def classify_complaint_node(state: AgentState) -> dict:
 
 def retrieve_policy_node(state: AgentState) -> dict:
     """Retrieve relevant hostel handbook sections using local RAG."""
-    query = f"{state.get('category', '')} {state['raw_message']}"
+    query = f"{state.get('category', '')} {state.get('raw_message', '')}"
     matches = search_hostel_policy(query, top_k=2)
     if not matches:
         return {"policy_context": None}
@@ -65,7 +79,6 @@ def retrieve_policy_node(state: AgentState) -> dict:
 
 
 def human_approval_node(state: AgentState) -> dict:
-    """Pause point for warden approval on sensitive complaints."""
     return {
         "status": "awaiting_warden_approval",
         "pending_action": state.get("pending_action")
@@ -76,9 +89,9 @@ def human_approval_node(state: AgentState) -> dict:
 def create_ticket_node(state: AgentState) -> dict:
     ticket = create_ticket(
         student_id=state.get("student_id") or "UNKNOWN",
-        raw_message=state["raw_message"],
-        category=state["category"] or "water",
-        priority=state["priority"] or "medium",
+        raw_message=state.get("raw_message") or "",
+        category=state.get("category") or "water",
+        priority=state.get("priority") or "medium",
     )
     return {
         "ticket_id": ticket["id"],
@@ -89,8 +102,8 @@ def create_ticket_node(state: AgentState) -> dict:
 
 def assign_staff_node(state: AgentState) -> dict:
     assignment = assign_staff(
-        ticket_id=state["ticket_id"] or "",
-        category=state["category"] or "water",
+        ticket_id=state.get("ticket_id") or "",
+        category=state.get("category") or "water",
         hostel_block=state.get("hostel_block"),
     )
     if not assignment:
@@ -103,8 +116,8 @@ def assign_staff_node(state: AgentState) -> dict:
 
 def check_sla_node(state: AgentState) -> dict:
     result = check_sla(
-        ticket_id=state["ticket_id"] or "",
-        sla_due_at=state["sla_due_at"] or "",
+        ticket_id=state.get("ticket_id") or "",
+        sla_due_at=state.get("sla_due_at") or "",
     )
     return {"sla_breached": result["sla_breached"]}
 
@@ -112,7 +125,6 @@ def check_sla_node(state: AgentState) -> dict:
 def log_escalation_node(state: AgentState) -> dict:
     wardens = get_staff_by_role("warden")
     warden_id = wardens[0]["id"] if wardens else "STF-05"
-
     is_sensitive = state.get("requires_human_approval", False)
     event_type = "warden_approval_requested" if is_sensitive else "sla_breach"
     notes = (
@@ -120,7 +132,6 @@ def log_escalation_node(state: AgentState) -> dict:
         if is_sensitive
         else f"SLA breached for ticket {state.get('ticket_id')}; escalated to warden."
     )
-
     log_escalation(
         ticket_id=state.get("ticket_id") or "PENDING",
         event_type=event_type,
@@ -150,14 +161,13 @@ def send_reply_node(state: AgentState) -> dict:
             f"{policy_note}"
         )
 
-    send_whatsapp_reply(state["whatsapp_number"], reply)
+    if state.get("whatsapp_number"):
+        send_whatsapp_reply(state["whatsapp_number"], reply)
     return {
         "final_reply": reply,
         "messages": [AIMessage(content=reply)],
     }
 
-
-# --- Routing functions ---
 
 def route_after_classification(state: AgentState) -> str:
     if state.get("requires_human_approval"):
@@ -177,9 +187,61 @@ def route_after_sla(state: AgentState) -> str:
     return "send_reply"
 
 
-# --- Build the graph ---
+# --- Starter LLM tool-calling graph (keeps tests/test_graph.py & tests/test_api.py passing) ---
 
-def build_graph(checkpointer=None):
+def _build_llm_graph(llm, checkpointer=None):
+    bound = llm.bind_tools(TOOLS) if hasattr(llm, "bind_tools") else llm
+
+    def agent_node(state: AgentState):
+        return {"messages": [bound.invoke(state["messages"])]}
+
+    def should_continue(state: AgentState):
+        last = state["messages"][-1]
+        if getattr(last, "tool_calls", None):
+            return "tools"
+        return END
+
+    def tool_node(state: AgentState):
+        last = state["messages"][-1]
+        outputs = []
+        for call in last.tool_calls:
+            name = call["name"]
+            args = call.get("args", {})
+            if name in NEEDS_APPROVAL:
+                approved = interrupt({"tool": name, "args": args})
+                if not approved:
+                    outputs.append(
+                        ToolMessage(
+                            content="Action cancelled by human.",
+                            tool_call_id=call["id"],
+                        )
+                    )
+                    continue
+            fn = TOOLS_BY_NAME.get(name)
+            if fn is None:
+                res = f"Unknown tool: {name}"
+            elif hasattr(fn, "invoke"):
+                res = fn.invoke(args)
+            else:
+                res = fn(**args)
+            outputs.append(ToolMessage(content=str(res), tool_call_id=call["id"]))
+        return {"messages": outputs}
+
+    workflow = StateGraph(AgentState)
+    workflow.add_node("agent", agent_node)
+    workflow.add_node("tools", tool_node)
+    workflow.add_edge(START, "agent")
+    workflow.add_conditional_edges("agent", should_continue, {"tools": "tools", END: END})
+    workflow.add_edge("tools", "agent")
+    return workflow.compile(checkpointer=checkpointer or MemorySaver())
+
+
+# --- Public builder (supports both modes) ---
+
+def build_graph(llm=None, checkpointer=None):
+    if llm is not None:
+        return _build_llm_graph(llm, checkpointer=checkpointer)
+
     workflow = StateGraph(AgentState)
 
     workflow.add_node("identify_student", identify_student_node)
@@ -238,7 +300,7 @@ graph = build_graph()
 if __name__ == "__main__":
     config = {"configurable": {"thread_id": "student-demo-1"}}
     initial_state: AgentState = {
-        "messages": [],
+        "messages": [HumanMessage(content="No water supply in bathroom since 6 AM.")],
         "whatsapp_number": "+919876543210",
         "raw_message": "No water supply in bathroom since 6 AM.",
         "student_id": None,
