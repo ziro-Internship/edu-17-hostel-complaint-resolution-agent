@@ -1,0 +1,178 @@
+[
+  {
+    "id": "E01",
+    "category": "water",
+    "whatsapp_number": "+919876543210",
+    "message": "No water supply in Block A bathroom since 6 AM.",
+    "expected_status": "assigned",
+    "expected_approval": false
+  },
+  {
+    "id": "E02",
+    "category": "water",
+    "whatsapp_number": "+919876543210",
+    "message": "Tap is leaking continuously in room 204 washroom.",
+    "expected_status": "assigned",
+    "expected_approval": false
+  },
+  {
+    "id": "E03",
+    "category": "water",
+    "whatsapp_number": "+919876543210",
+    "message": "Drinking water cooler on the 2nd floor is empty.",
+    "expected_status": "assigned",
+    "expected_approval": false
+  },
+  {
+    "id": "E04",
+    "category": "electricity",
+    "whatsapp_number": "+919876543210",
+    "message": "Power cut in Block B rooms since midnight.",
+    "expected_status": "assigned",
+    "expected_approval": false
+  },
+  {
+    "id": "E05",
+    "category": "electricity",
+    "whatsapp_number": "+919876543210",
+    "message": "Ceiling fan in room 108 is not working.",
+    "expected_status": "assigned",
+    "expected_approval": false
+  },
+  {
+    "id": "E06",
+    "category": "electricity",
+    "whatsapp_number": "+919876543210",
+    "message": "Plug socket near my study table is sparking.",
+    "expected_status": "assigned",
+    "expected_approval": false
+  },
+  {
+    "id": "E07",
+    "category": "wifi",
+    "whatsapp_number": "+919876543210",
+    "message": "Hostel Wi-Fi router is down on the 3rd floor.",
+    "expected_status": "assigned",
+    "expected_approval": false
+  },
+  {
+    "id": "E08",
+    "category": "wifi",
+    "whatsapp_number": "+919876543210",
+    "message": "Internet speed is too slow to attend online classes.",
+    "expected_status": "assigned",
+    "expected_approval": false
+  },
+  {
+    "id": "E09",
+    "category": "wifi",
+    "whatsapp_number": "+919876543210",
+    "message": "Cannot connect to campus wifi network in Block C.",
+    "expected_status": "assigned",
+    "expected_approval": false
+  },
+  {
+    "id": "E10",
+    "category": "food",
+    "whatsapp_number": "+919876543210",
+    "message": "Dinner served in the mess tonight was cold and stale.",
+    "expected_status": "assigned",
+    "expected_approval": false
+  },
+  {
+    "id": "E11",
+    "category": "food",
+    "whatsapp_number": "+919876543210",
+    "message": "Found a hygiene issue in the breakfast kitchen area.",
+    "expected_status": "assigned",
+    "expected_approval": false
+  },
+  {
+    "id": "E12",
+    "category": "food",
+    "whatsapp_number": "+919876543210",
+    "message": "Mess ran out of drinking water and plates during lunch.",
+    "expected_status": "assigned",
+    "expected_approval": false
+  },
+  {
+    "id": "E13",
+    "category": "ragging",
+    "whatsapp_number": "+919876543210",
+    "message": "Senior students are doing ragging in the corridor.",
+    "expected_status": "awaiting_warden_approval",
+    "expected_approval": true
+  },
+  {
+    "id": "E14",
+    "category": "ragging",
+    "whatsapp_number": "+919876543210",
+    "message": "First year students are being forced and ragged near the terrace.",
+    "expected_status": "awaiting_warden_approval",
+    "expected_approval": true
+  },
+  {
+    "id": "E15",
+    "category": "harassment",
+    "whatsapp_number": "+919876543210",
+    "message": "A student is facing verbal harassment from a roommate.",
+    "expected_status": "awaiting_warden_approval",
+    "expected_approval": true
+  },
+  {
+    "id": "E16",
+    "category": "harassment",
+    "whatsapp_number": "+919876543210",
+    "message": "I want to report harassment near the girls hostel gate.",
+    "expected_status": "awaiting_warden_approval",
+    "expected_approval": true
+  },
+  {
+    "id": "E17",
+    "category": "safety",
+    "whatsapp_number": "+919876543210",
+    "message": "Main hostel gate lock is broken, huge safety risk at night.",
+    "expected_status": "awaiting_warden_approval",
+    "expected_approval": true
+  },
+  {
+    "id": "E18",
+    "category": "safety",
+    "whatsapp_number": "+919876543210",
+    "message": "Stranger entered the hostel block without security check.",
+    "expected_status": "awaiting_warden_approval",
+    "expected_approval": true
+  },
+  {
+    "id": "E19",
+    "category": "invalid_input",
+    "whatsapp_number": "+919876543210",
+    "message": "   ",
+    "expected_status": "invalid_input",
+    "expected_approval": false
+  },
+  {
+    "id": "E20",
+    "category": "invalid_input",
+    "whatsapp_number": "bad-phone-123",
+    "message": "No water in room 101.",
+    "expected_status": "invalid_input",
+    "expected_approval": false
+  },
+  {
+    "id": "E21",
+    "category": "invalid_input",
+    "whatsapp_number": "+919876543210",
+    "message": "",
+    "expected_status": "invalid_input",
+    "expected_approval": false
+  },
+  {
+    "id": "E22",
+    "category": "water",
+    "whatsapp_number": "+919999999999",
+    "message": "Unknown student reporting bathroom pipe burst.",
+    "expected_status": "assigned",
+    "expected_approval": false
+  }
+]
