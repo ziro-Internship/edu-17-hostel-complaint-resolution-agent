@@ -1,3 +1,7 @@
+import re
+from datetime import datetime, timedelta
+from typing import Optional
+
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 from langgraph.checkpoint.memory import MemorySaver
 from langgraph.graph import END, START, StateGraph
@@ -13,12 +17,45 @@ from app.tools.action_tools import (
     log_escalation,
     send_whatsapp_reply,
 )
-from app.tools.lookup_tools import get_staff_by_role, identify_student
+from app.tools.lookup_tools import get_sla_policy, get_staff_by_role, identify_student
 
 TOOLS_BY_NAME = {t.name if hasattr(t, "name") else t.__name__: t for t in TOOLS}
 
+# --- Guardrails (input checks, deterministic SLA math, HITL enforcement) ---
 
-# --- Hostel complaint nodes (RAG + workflow) ---
+MAX_MESSAGE_LENGTH = 2000
+PHONE_PATTERN = re.compile(r"^\+?\d{10,15}$")
+SENSITIVE_CATEGORIES = {"safety", "ragging", "harassment"}
+
+
+def validate_input(message: str, whatsapp_number: Optional[str] = None) -> tuple[bool, str]:
+    """Validate incoming message text and optional WhatsApp number before tool execution."""
+    cleaned = (message or "").strip()
+    if not cleaned:
+        return False, "Message cannot be empty."
+    if len(cleaned) > MAX_MESSAGE_LENGTH:
+        return False, f"Message exceeds maximum allowed length of {MAX_MESSAGE_LENGTH} characters."
+    if whatsapp_number:
+        normalized = re.sub(r"[\s\-()]", "", whatsapp_number)
+        if not PHONE_PATTERN.match(normalized):
+            return False, "Invalid WhatsApp phone number format."
+    return True, cleaned
+
+
+def calculate_sla_due_at(category: str, created_at: Optional[datetime] = None) -> str:
+    """Deterministically compute the SLA deadline in Python (no LLM maths)."""
+    policy = get_sla_policy(category)
+    hours = int(policy["resolution_hours"]) if policy else 12
+    base_dt = created_at or datetime.now()
+    return (base_dt + timedelta(hours=hours)).strftime("%Y-%m-%d %H:%M")
+
+
+def requires_warden_approval(category: Optional[str]) -> bool:
+    """Enforce mandatory human approval for sensitive hostel categories."""
+    return (category or "").strip().lower() in SENSITIVE_CATEGORIES
+
+
+# --- Hostel complaint nodes (RAG + guardrails + workflow) ---
 
 def identify_student_node(state: AgentState) -> dict:
     whatsapp = state.get("whatsapp_number") or ""
@@ -26,8 +63,17 @@ def identify_student_node(state: AgentState) -> dict:
     if not raw_msg and state.get("messages"):
         raw_msg = str(state["messages"][-1].content)
 
+    is_valid, result = validate_input(raw_msg, whatsapp_number=whatsapp or None)
+    if not is_valid:
+        return {
+            "raw_message": raw_msg,
+            "status": "invalid_input",
+            "final_reply": f"Input check failed: {result}",
+            "messages": [AIMessage(content=f"Input check failed: {result}")],
+        }
+
     student = identify_student(whatsapp) if whatsapp else None
-    updates: dict = {"raw_message": raw_msg}
+    updates: dict = {"raw_message": result}
     if not student:
         updates.update(
             {
@@ -50,15 +96,16 @@ def identify_student_node(state: AgentState) -> dict:
 def classify_complaint_node(state: AgentState) -> dict:
     raw_msg = state.get("raw_message") or ""
     result = classify_complaint(raw_msg)
-    requires_approval = result["requires_human_approval"]
+    category = result["category"]
+    needs_approval = requires_warden_approval(category) or result["requires_human_approval"]
     return {
-        "category": result["category"],
+        "category": category,
         "priority": result["priority"],
-        "requires_human_approval": requires_approval,
-        "status": "awaiting_warden_approval" if requires_approval else "open",
+        "requires_human_approval": needs_approval,
+        "status": "awaiting_warden_approval" if needs_approval else "open",
         "pending_action": (
-            f"Sensitive {result['category']} complaint requires warden approval."
-            if requires_approval
+            f"Sensitive {category} complaint requires warden approval."
+            if needs_approval
             else None
         ),
     }
@@ -78,6 +125,7 @@ def retrieve_policy_node(state: AgentState) -> dict:
 
 
 def human_approval_node(state: AgentState) -> dict:
+    """Pause point for mandatory human warden approval on sensitive complaints."""
     return {
         "status": "awaiting_warden_approval",
         "pending_action": state.get("pending_action")
@@ -86,15 +134,18 @@ def human_approval_node(state: AgentState) -> dict:
 
 
 def create_ticket_node(state: AgentState) -> dict:
+    category = state.get("category") or "water"
     ticket = create_ticket(
         student_id=state.get("student_id") or "UNKNOWN",
         raw_message=state.get("raw_message") or "",
-        category=state.get("category") or "water",
+        category=category,
         priority=state.get("priority") or "medium",
     )
+    # Double-check SLA deadline deterministically in Python (no LLM maths)
+    sla_due_at = ticket.get("sla_due_at") or calculate_sla_due_at(category)
     return {
         "ticket_id": ticket["id"],
-        "sla_due_at": ticket["sla_due_at"],
+        "sla_due_at": sla_due_at,
         "status": ticket["status"],
     }
 
@@ -168,6 +219,12 @@ def send_reply_node(state: AgentState) -> dict:
     }
 
 
+def route_after_identify(state: AgentState) -> str:
+    if state.get("status") == "invalid_input":
+        return "end"
+    return "classify_complaint"
+
+
 def route_after_classification(state: AgentState) -> str:
     if state.get("requires_human_approval"):
         return "approval"
@@ -192,7 +249,17 @@ def _build_llm_graph(llm, checkpointer=None):
     bound = llm.bind_tools(TOOLS) if hasattr(llm, "bind_tools") else llm
 
     def agent_node(state: AgentState):
-        return {"messages": [bound.invoke(state["messages"])], "pending_action": None}
+        # Input guardrail: reject oversized messages before invoking the LLM
+        messages = state.get("messages") or []
+        if messages:
+            last_text = str(messages[-1].content)
+            is_valid, err = validate_input(last_text)
+            if not is_valid:
+                return {
+                    "messages": [AIMessage(content=f"Input check failed: {err}")],
+                    "pending_action": None,
+                }
+        return {"messages": [bound.invoke(messages)], "pending_action": None}
 
     def should_continue(state: AgentState):
         last = state["messages"][-1]
@@ -268,7 +335,14 @@ def build_hostel_graph(checkpointer=None):
     workflow.add_node("send_reply", send_reply_node)
 
     workflow.add_edge(START, "identify_student")
-    workflow.add_edge("identify_student", "classify_complaint")
+    workflow.add_conditional_edges(
+        "identify_student",
+        route_after_identify,
+        {
+            "classify_complaint": "classify_complaint",
+            "end": END,
+        },
+    )
     workflow.add_edge("classify_complaint", "retrieve_policy")
 
     workflow.add_conditional_edges(
@@ -336,6 +410,5 @@ if __name__ == "__main__":
     final_state = hostel_graph.invoke(initial_state, config=config)
     print("Status:", final_state["status"])
     print("Ticket ID:", final_state["ticket_id"])
-    print("Policy Context:\n", final_state["policy_context"])
+    print("SLA Due:", final_state["sla_due_at"])
     print("Reply:", final_state["final_reply"])
-    print("Messages in memory:", len(final_state["messages"]))
