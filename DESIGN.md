@@ -1,26 +1,24 @@
 # Agent design (Day 5)
 
 ## Graph
-```
-START -> agent -> (tool call?) -> approval -> tools -> agent -> END
-```
-<Replace with your own diagram: draw.io, Excalidraw or Mermaid.>
+```mermaid
+flowchart TD
+    START([Start: WhatsApp Message]) --> INGEST[identify_student]
+    INGEST --> CLASSIFY[classify_complaint]
+    CLASSIFY --> ROUTE{Is Sensitive?<br/>safety / ragging / harassment}
 
-## State
-| Key | What it holds |
-|---|---|
-| messages | chat history |
-| pending_action | a risky tool call waiting for approval |
-| approved | set by a human to allow it |
+    ROUTE -- Yes --> HITL[approval: Warden Human-in-the-Loop]
+    HITL --> APPROVE{approved?}
+    APPROVE -- Yes --> LOG_ESCALATION[log_escalation]
+    APPROVE -- No --> END([End])
 
-## Tools
-| Tool | What it does | Needs approval? |
-|---|---|---|
-| lookup_record | search the data | no |
-| send_message | contacts a person | yes |
+    ROUTE -- No --> TICKET[create_ticket]
+    TICKET --> ASSIGN[assign_staff]
+    ASSIGN --> SLA_CHECK[check_sla]
+    SLA_CHECK --> BREACHED{SLA Breached?}
 
-## Human approval points
-<Which actions wait for a person, and why.>
+    BREACHED -- Yes --> LOG_ESCALATION
+    BREACHED -- No --> REPLY[send_whatsapp_reply]
 
-## What the agent must never do
-<e.g. make up prices, send without approval, share someone else's data.>
+    LOG_ESCALATION --> REPLY
+    REPLY --> END
