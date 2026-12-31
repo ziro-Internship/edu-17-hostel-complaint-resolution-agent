@@ -1,0 +1,8 @@
+category,default_priority,resolution_hours,escalate_to_role
+water,high,6,warden
+electricity,high,4,warden
+wifi,medium,24,warden
+food,medium,12,warden
+ragging,critical,1,warden
+harassment,critical,1,warden
+safety,critical,1,warden

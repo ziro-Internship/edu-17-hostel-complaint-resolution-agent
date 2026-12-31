@@ -1,0 +1,26 @@
+id,student_id,raw_message,category,priority,status,assigned_staff_id,requires_human_approval,created_at,sla_due_at
+TKT-2026-001,STU-113,No water supply in bathroom since 6 AM.,water,high,escalated,STF-01,False,2026-12-17 01:00,2026-12-17 07:00
+TKT-2026-002,STU-102,No internet connectivity in the 3rd floor wing.,wifi,medium,open,STF-03,False,2026-12-16 22:00,2026-12-17 22:00
+TKT-2026-003,STU-103,Tube light flickering badly in room.,electricity,high,escalated,STF-02,False,2026-12-16 21:00,2026-12-17 01:00
+TKT-2026-004,STU-116,Fan regulator stopped working and sparks came out.,electricity,high,resolved,STF-02,False,2026-12-17 09:00,2026-12-17 13:00
+TKT-2026-005,STU-108,Frequent power trip in our corridor.,electricity,high,escalated,STF-02,False,2026-12-17 19:00,2026-12-17 23:00
+TKT-2026-006,STU-114,Dal served at dinner was undercooked and cold.,food,medium,in_progress,STF-04,False,2026-12-17 09:00,2026-12-17 21:00
+TKT-2026-007,STU-105,Someone is repeatedly knocking on our room door late at night.,harassment,critical,awaiting_warden_approval,STF-05,True,2026-12-17 16:00,2026-12-17 17:00
+TKT-2026-008,STU-102,Hot water geyser is not working on 2nd floor.,water,high,assigned,STF-01,False,2026-12-16 15:00,2026-12-16 21:00
+TKT-2026-009,STU-114,Tap is leaking continuously in our room washroom.,water,high,resolved,STF-01,False,2026-12-16 12:00,2026-12-16 18:00
+TKT-2026-010,STU-115,Very slow speed in hostel Wi-Fi since yesterday.,wifi,medium,in_progress,STF-03,False,2026-12-17 17:00,2026-12-18 17:00
+TKT-2026-011,STU-101,Corridor lights are completely out near the staircase.,safety,critical,awaiting_warden_approval,STF-05,True,2026-12-16 15:00,2026-12-16 16:00
+TKT-2026-012,STU-111,Drinking water cooler near mess smells bad.,food,medium,in_progress,STF-04,False,2026-12-16 15:00,2026-12-17 03:00
+TKT-2026-013,STU-101,No water supply in bathroom since 6 AM.,water,high,escalated,STF-01,False,2026-12-17 00:00,2026-12-17 06:00
+TKT-2026-014,STU-104,Very slow speed in hostel Wi-Fi since yesterday.,wifi,medium,escalated,STF-03,False,2026-12-17 03:00,2026-12-18 03:00
+TKT-2026-015,STU-112,Hot water geyser is not working on 2nd floor.,water,high,escalated,STF-01,False,2026-12-16 18:00,2026-12-17 00:00
+TKT-2026-016,STU-120,Senior students are harassing freshers near Block A gate.,ragging,critical,awaiting_warden_approval,STF-05,True,2026-12-17 04:00,2026-12-17 05:00
+TKT-2026-017,STU-112,No water supply in bathroom since 6 AM.,water,high,assigned,STF-01,False,2026-12-17 03:00,2026-12-17 09:00
+TKT-2026-018,STU-119,Hot water geyser is not working on 2nd floor.,water,high,open,STF-01,False,2026-12-16 13:00,2026-12-16 19:00
+TKT-2026-019,STU-103,Fan regulator stopped working and sparks came out.,electricity,high,assigned,STF-02,False,2026-12-17 18:00,2026-12-17 22:00
+TKT-2026-020,STU-118,Very slow speed in hostel Wi-Fi since yesterday.,wifi,medium,in_progress,STF-03,False,2026-12-16 18:00,2026-12-17 18:00
+TKT-2026-021,STU-114,"Main gate lock is broken, anyone can enter at night.",safety,critical,awaiting_warden_approval,STF-05,True,2026-12-16 21:00,2026-12-16 22:00
+TKT-2026-022,STU-113,Insufficient breakfast quantity for late-batch students.,food,medium,resolved,STF-04,False,2026-12-17 07:00,2026-12-17 19:00
+TKT-2026-023,STU-108,Frequent power trip in our corridor.,electricity,high,open,STF-02,False,2026-12-16 22:00,2026-12-17 02:00
+TKT-2026-024,STU-118,No water supply in bathroom since 6 AM.,water,high,escalated,STF-01,False,2026-12-16 22:00,2026-12-17 04:00
+TKT-2026-025,STU-102,No water supply in bathroom since 6 AM.,water,high,open,STF-01,False,2026-12-16 22:00,2026-12-17 04:00

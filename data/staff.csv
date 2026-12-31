@@ -1,0 +1,7 @@
+id,name,role,assigned_block,phone,active
+STF-01,Timothy Saraf,plumber,Block B,+919935814872,True
+STF-02,Saumya Setty,electrician,Block C,+917306671447,True
+STF-03,Dayamai Rege,wifi_tech,All,+919616197747,True
+STF-04,Chanchal Dugar,mess_supervisor,Block C,+917735034881,True
+STF-05,Ishita Gandhi,warden,All,+919294113287,True
+STF-06,Krisha Kakar,warden,All,+918051454923,True

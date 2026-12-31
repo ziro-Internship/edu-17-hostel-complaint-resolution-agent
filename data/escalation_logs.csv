@@ -1,0 +1,12 @@
+id,ticket_id,event_type,notified_staff_id,notes,timestamp
+LOG-001,TKT-2026-001,sla_breach,STF-05,SLA breach (6h) for water; escalated to warden.,2026-12-17 01:05
+LOG-002,TKT-2026-003,sla_breach,STF-05,SLA breach (4h) for electricity; escalated to warden.,2026-12-16 21:05
+LOG-003,TKT-2026-005,sla_breach,STF-05,SLA breach (4h) for electricity; escalated to warden.,2026-12-17 19:05
+LOG-004,TKT-2026-007,warden_approval_requested,STF-05,Flagged as harassment; held for human warden handling.,2026-12-17 16:05
+LOG-005,TKT-2026-011,warden_approval_requested,STF-05,Flagged as safety; held for human warden handling.,2026-12-16 15:05
+LOG-006,TKT-2026-013,sla_breach,STF-05,SLA breach (6h) for water; escalated to warden.,2026-12-17 00:05
+LOG-007,TKT-2026-014,sla_breach,STF-05,SLA breach (24h) for wifi; escalated to warden.,2026-12-17 03:05
+LOG-008,TKT-2026-015,sla_breach,STF-05,SLA breach (6h) for water; escalated to warden.,2026-12-16 18:05
+LOG-009,TKT-2026-016,warden_approval_requested,STF-05,Flagged as ragging; held for human warden handling.,2026-12-17 04:05
+LOG-010,TKT-2026-021,warden_approval_requested,STF-05,Flagged as safety; held for human warden handling.,2026-12-16 21:05
+LOG-011,TKT-2026-024,sla_breach,STF-05,SLA breach (6h) for water; escalated to warden.,2026-12-16 22:05
