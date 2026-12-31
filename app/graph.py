@@ -193,13 +193,27 @@ def _build_llm_graph(llm, checkpointer=None):
     bound = llm.bind_tools(TOOLS) if hasattr(llm, "bind_tools") else llm
 
     def agent_node(state: AgentState):
-        return {"messages": [bound.invoke(state["messages"])]}
+        return {"messages": [bound.invoke(state["messages"])], "pending_action": None}
 
     def should_continue(state: AgentState):
         last = state["messages"][-1]
         if getattr(last, "tool_calls", None):
+            for call in last.tool_calls:
+                if call["name"] in NEEDS_APPROVAL and state.get("approved") is not True:
+                    return "await_approval"
             return "tools"
         return END
+
+    def await_approval_node(state: AgentState):
+        last = state["messages"][-1]
+        call = next(c for c in last.tool_calls if c["name"] in NEEDS_APPROVAL)
+        return {
+            "pending_action": {
+                "name": call["name"],
+                "args": call.get("args", {}),
+                "id": call.get("id"),
+            }
+        }
 
     def tool_node(state: AgentState):
         last = state["messages"][-1]
@@ -207,16 +221,6 @@ def _build_llm_graph(llm, checkpointer=None):
         for call in last.tool_calls:
             name = call["name"]
             args = call.get("args", {})
-            if name in NEEDS_APPROVAL:
-                approved = interrupt({"tool": name, "args": args})
-                if not approved:
-                    outputs.append(
-                        ToolMessage(
-                            content="Action cancelled by human.",
-                            tool_call_id=call["id"],
-                        )
-                    )
-                    continue
             fn = TOOLS_BY_NAME.get(name)
             if fn is None:
                 res = f"Unknown tool: {name}"
@@ -225,16 +229,21 @@ def _build_llm_graph(llm, checkpointer=None):
             else:
                 res = fn(**args)
             outputs.append(ToolMessage(content=str(res), tool_call_id=call["id"]))
-        return {"messages": outputs}
+        return {"messages": outputs, "pending_action": None, "approved": None}
 
     workflow = StateGraph(AgentState)
     workflow.add_node("agent", agent_node)
+    workflow.add_node("await_approval", await_approval_node)
     workflow.add_node("tools", tool_node)
     workflow.add_edge(START, "agent")
-    workflow.add_conditional_edges("agent", should_continue, {"tools": "tools", END: END})
+    workflow.add_conditional_edges(
+        "agent",
+        should_continue,
+        {"await_approval": "await_approval", "tools": "tools", END: END},
+    )
+    workflow.add_edge("await_approval", END)
     workflow.add_edge("tools", "agent")
     return workflow.compile(checkpointer=checkpointer or MemorySaver())
-
 
 # --- Public builder (supports both modes) ---
 
