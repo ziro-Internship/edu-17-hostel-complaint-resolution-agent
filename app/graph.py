@@ -1,5 +1,8 @@
+from langchain_core.messages import AIMessage, HumanMessage
+from langgraph.checkpoint.memory import MemorySaver
 from langgraph.graph import END, START, StateGraph
 
+from app.rag import search_hostel_policy
 from app.state import AgentState
 from app.tools.action_tools import (
     assign_staff,
@@ -16,13 +19,16 @@ from app.tools.lookup_tools import get_staff_by_role, identify_student
 
 def identify_student_node(state: AgentState) -> dict:
     student = identify_student(state["whatsapp_number"])
+    incoming = HumanMessage(content=state["raw_message"])
     if not student:
         return {
+            "messages": [incoming],
             "student_id": None,
             "hostel_block": None,
             "room_number": None,
         }
     return {
+        "messages": [incoming],
         "student_id": student["id"],
         "hostel_block": student["hostel_block"],
         "room_number": student["room_number"],
@@ -45,11 +51,21 @@ def classify_complaint_node(state: AgentState) -> dict:
     }
 
 
-def human_approval_node(state: AgentState) -> dict:
-    """Pause point for warden approval on sensitive complaints.
+def retrieve_policy_node(state: AgentState) -> dict:
+    """Retrieve relevant hostel handbook sections using local RAG."""
+    query = f"{state.get('category', '')} {state['raw_message']}"
+    matches = search_hostel_policy(query, top_k=2)
+    if not matches:
+        return {"policy_context": None}
 
-    In a live UI/CLI, a human sets `approved` to True or False before resuming.
-    """
+    formatted = "\n\n".join(
+        f"[{section['title']}]\n{section['content']}" for section in matches
+    )
+    return {"policy_context": formatted}
+
+
+def human_approval_node(state: AgentState) -> dict:
+    """Pause point for warden approval on sensitive complaints."""
     return {
         "status": "awaiting_warden_approval",
         "pending_action": state.get("pending_action")
@@ -115,20 +131,30 @@ def log_escalation_node(state: AgentState) -> dict:
 
 
 def send_reply_node(state: AgentState) -> dict:
+    policy_note = ""
+    if state.get("policy_context"):
+        first_section = state["policy_context"].splitlines()[0]
+        policy_note = f" Policy reference: {first_section}."
+
     if state.get("requires_human_approval"):
         reply = (
             "Your complaint has been flagged as urgent and escalated directly to the "
             "hostel warden for personal review and immediate action."
+            f"{policy_note}"
         )
     else:
         reply = (
             f"Ticket {state.get('ticket_id')} created for your {state.get('category')} issue. "
             f"Assigned staff ID: {state.get('assigned_staff_id')}. "
             f"Expected SLA resolution by: {state.get('sla_due_at')}."
+            f"{policy_note}"
         )
 
     send_whatsapp_reply(state["whatsapp_number"], reply)
-    return {"final_reply": reply}
+    return {
+        "final_reply": reply,
+        "messages": [AIMessage(content=reply)],
+    }
 
 
 # --- Routing functions ---
@@ -153,11 +179,12 @@ def route_after_sla(state: AgentState) -> str:
 
 # --- Build the graph ---
 
-def build_graph():
+def build_graph(checkpointer=None):
     workflow = StateGraph(AgentState)
 
     workflow.add_node("identify_student", identify_student_node)
     workflow.add_node("classify_complaint", classify_complaint_node)
+    workflow.add_node("retrieve_policy", retrieve_policy_node)
     workflow.add_node("approval", human_approval_node)
     workflow.add_node("create_ticket", create_ticket_node)
     workflow.add_node("assign_staff", assign_staff_node)
@@ -167,9 +194,10 @@ def build_graph():
 
     workflow.add_edge(START, "identify_student")
     workflow.add_edge("identify_student", "classify_complaint")
+    workflow.add_edge("classify_complaint", "retrieve_policy")
 
     workflow.add_conditional_edges(
-        "classify_complaint",
+        "retrieve_policy",
         route_after_classification,
         {
             "approval": "approval",
@@ -201,13 +229,14 @@ def build_graph():
     workflow.add_edge("log_escalation", "send_reply")
     workflow.add_edge("send_reply", END)
 
-    return workflow.compile()
+    return workflow.compile(checkpointer=checkpointer or MemorySaver())
 
 
 graph = build_graph()
 
 
 if __name__ == "__main__":
+    config = {"configurable": {"thread_id": "student-demo-1"}}
     initial_state: AgentState = {
         "messages": [],
         "whatsapp_number": "+919876543210",
@@ -218,6 +247,7 @@ if __name__ == "__main__":
         "category": None,
         "priority": None,
         "requires_human_approval": False,
+        "policy_context": None,
         "ticket_id": None,
         "assigned_staff_id": None,
         "status": "open",
@@ -227,8 +257,9 @@ if __name__ == "__main__":
         "approved": None,
         "final_reply": None,
     }
-    final_state = graph.invoke(initial_state)
+    final_state = graph.invoke(initial_state, config=config)
     print("Status:", final_state["status"])
     print("Ticket ID:", final_state["ticket_id"])
-    print("Assigned Staff:", final_state["assigned_staff_id"])
+    print("Policy Context:\n", final_state["policy_context"])
     print("Reply:", final_state["final_reply"])
+    print("Messages in memory:", len(final_state["messages"]))

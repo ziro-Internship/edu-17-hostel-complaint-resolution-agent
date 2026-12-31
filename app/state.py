@@ -6,7 +6,7 @@ from langgraph.graph.message import add_messages
 class AgentState(TypedDict):
     """Shared state passed between nodes in the Hostel Complaint Resolution Graph."""
 
-    # Chat history
+    # Chat history (persisted by MemorySaver per thread_id)
     messages: Annotated[list[AnyMessage], add_messages]
 
     # Input
@@ -18,10 +18,11 @@ class AgentState(TypedDict):
     hostel_block: Optional[str]
     room_number: Optional[str]
 
-    # Classification & routing
+    # Classification, RAG policy context & routing
     category: Optional[str]
     priority: Optional[str]
     requires_human_approval: bool
+    policy_context: Optional[str]
 
     # Ticket & staff assignment
     ticket_id: Optional[str]
