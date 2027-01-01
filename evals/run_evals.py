@@ -1,12 +1,15 @@
+import sys
 from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
 
 import yaml
 from langchain_core.messages import HumanMessage
 
 from app.graph import build_graph
 from app.tracing import get_langfuse_config
-
-ROOT = Path(__file__).resolve().parent.parent
 
 
 def check(case: dict, out: dict) -> list[str]:
