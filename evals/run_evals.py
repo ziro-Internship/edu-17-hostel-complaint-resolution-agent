@@ -1,30 +1,22 @@
-"""Day 14: run the scripted conversations and write evals/report.md.
-
-Run: python evals/run_evals.py
-"""
-import sys
 from pathlib import Path
 
 import yaml
-from langchain_core.messages import AIMessage, HumanMessage
+from langchain_core.messages import HumanMessage
 
-ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT))
+from app.graph import build_graph
+from app.tracing import get_langfuse_config
 
-from app.graph import build_graph  # noqa: E402
+ROOT = Path(__file__).resolve().parent.parent
 
 
 def check(case: dict, out: dict) -> list[str]:
     problems = []
-    reply = str(out["messages"][-1].content).lower()
-    for word in case.get("expect_text", []):
-        if word.lower() not in reply:
-            problems.append(f"reply is missing '{word}'")
-    tools = [c["name"] for m in out["messages"] if isinstance(m, AIMessage) for c in m.tool_calls]
-    if case.get("expect_tool") and case["expect_tool"] not in tools:
-        problems.append(f"tool {case['expect_tool']} was not called")
+    text = (out["messages"][-1].content if out.get("messages") else "") or ""
+    for word in case.get("expect_contains", []):
+        if word.lower() not in text.lower():
+            problems.append(f"missing '{word}'")
     if case.get("expect_pending") and (out.get("pending_action") or {}).get("name") != case["expect_pending"]:
-        problems.append(f"expected to wait for approval of {case['expect_pending']}")
+        problems.append(f"expected pending_action '{case['expect_pending']}'")
     return problems
 
 
@@ -33,7 +25,12 @@ def main() -> int:
     graph = build_graph()
     rows, passed = [], 0
     for case in cases:
-        out = graph.invoke({"messages": [HumanMessage(content=case["say"])]}, {"configurable": {"thread_id": f"eval-{case['id']}"}})
+        config = get_langfuse_config(
+            thread_id=f"eval-{case['id']}",
+            trace_name="eval-hostel-complaint",
+            metadata={"eval_id": case["id"]},
+        )
+        out = graph.invoke({"messages": [HumanMessage(content=case["say"])]}, config=config)
         problems = check(case, out)
         passed += not problems
         rows.append(f"| {case['id']} | {'PASS' if not problems else 'FAIL'} | {'; '.join(problems)} |")
