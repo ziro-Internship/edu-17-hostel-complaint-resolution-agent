@@ -1,61 +1,26 @@
-# <Agent ID> · <Agent name>
+# Hostel Complaint Resolution Agent
 
-> One line: what this agent does and who it helps.
+An agentic AI system built with **LangGraph** and **FastAPI** that automates hostel complaint triage, policy lookup (RAG), staff assignment, deterministic SLA deadline calculation, and human-in-the-loop (HITL) safety approvals for colleges and universities.
 
-Built in the **Ziro.digital 20-Day Agent Internship**.
+- **Live Demo:** https://edu-17-hostel-complaint-resolution-agent.onrender.com/
+- **Health Check:** https://edu-17-hostel-complaint-resolution-agent.onrender.com/health
+- **API Docs (Swagger):** https://edu-17-hostel-complaint-resolution-agent.onrender.com/docs
 
-## Who uses it
-<Who the users are and the problem they face today. Full detail in PROBLEM.md.>
+---
 
-## What it does
-- <Thing 1>
-- <Thing 2>
-- <Thing 3>
+## Architecture Diagram
 
-## How it works
-<Short explanation + the graph diagram from DESIGN.md.>
-
-```
-START -> agent -> (tool call?) -> approval -> tools -> agent -> END
-```
-
-## Run it
-```bash
-python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
-pip install -r requirements.txt
-cp .env.example .env            # add your model + key (optional: works offline without)
-python scripts/generate_data.py --rows 200
-python -m app.graph             # chat in the terminal
-uvicorn app.api:app --reload    # or run the API on http://localhost:8000
-```
-
-## Tests and evals
-```bash
-pytest -q
-python evals/run_evals.py       # writes evals/report.md
-```
-
-## Deploy
-```bash
-docker compose up --build
-```
-Live demo: <link> · Demo video: <link>
-
-## Repo map
-| Path | What | Day |
-|---|---|---|
-| `PROBLEM.md` | Users, pain, user stories | 2 |
-| `DATA_SCHEMA.md` | Tables, fields, sample rows | 3 |
-| `scripts/generate_data.py`, `data/`, `DATA_CARD.md` | Synthetic data | 4 |
-| `DESIGN.md` | Graph diagram, state, tools, approvals | 5 |
-| `app/tools/` + `tests/` | Tools with tests | 6-7 |
-| `app/prompts/`, `app/llm.py` | Prompts and model | 8 |
-| `app/graph.py`, `app/state.py` | The agent graph | 9-11 |
-| `app/api.py` | Channel / API | 12 |
-| `EVALS.md`, `evals/` | Test conversations and pass rate | 14-15 |
-| `Dockerfile`, `docker-compose.yml` | Deploy | 16 |
-| `ADOPTION.md`, `config/client.yaml` | Adoption kit | 17 |
-
-## Rules
-- Never commit `.env`, API keys or real people's data.
-- Risky actions (messages, payments) wait for a human "yes".
+```mermaid
+flowchart TD
+    A[Student Message<br/>Web Chat / WhatsApp] --> B[FastAPI Channel Layer<br/>app/api.py]
+    B --> C[Input Validation Guardrail<br/>validate_input]
+    C -->|Invalid| D[Reject: invalid_input]
+    C -->|Valid| E[LangGraph Workflow<br/>AgentState + MemorySaver]
+    E --> F[Classify Complaint &<br/>Local RAG Policy Lookup<br/>app/rag.py]
+    F --> G{Sensitive Category?<br/>safety / ragging / harassment}
+    G -->|Yes| H[Pause for Warden Approval<br/>awaiting_warden_approval]
+    H --> I[POST /approve]
+    G -->|No| J[Create Ticket & Assign Staff]
+    J --> K[Deterministic Python SLA Math<br/>calculate_sla_due_at]
+    K --> L[Reply with Ticket ID,<br/>Staff ID, SLA & Policy Ref]
+    E -.->|Optional non-blocking| M[Langfuse Tracing<br/>app/tracing.py]
