@@ -1,0 +1,33 @@
+client:
+  id: "sunrise-university-hostels"
+  name: "Sunrise University Hostels"
+  support_email: "hosteldesk@sunriseuniv.edu"
+  timezone: "Asia/Kolkata"
+
+channels:
+  whatsapp_enabled: true
+  web_chat_enabled: true
+  default_country_code: "+91"
+
+sla_hours:
+  water: 2
+  electricity: 2
+  wifi: 4
+  food: 6
+  safety: 1
+  ragging: 1
+  harassment: 1
+
+human_approval_categories:
+  - safety
+  - ragging
+  - harassment
+
+staff_roster:
+  water: "SU-PLM-01"
+  electricity: "SU-ELC-02"
+  wifi: "SU-NET-03"
+  food: "SU-MSS-04"
+  safety: "SU-WRD-01"
+  ragging: "SU-WRD-01"
+  harassment: "SU-WRD-01"

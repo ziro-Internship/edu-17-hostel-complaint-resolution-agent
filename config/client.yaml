@@ -1,11 +1,33 @@
-# Day 17: everything that changes from one business to the next lives here, not in code.
-client_name: Demo Client
-business_type: <e.g. college, restaurant, hostel, clinic>
-city: Hyderabad
-language: en
-timezone: Asia/Kolkata
-contact_hours: "09:00-21:00"
-currency: INR
-# Actions that always need a human "yes" first
-needs_approval:
-  - send_message
+client:
+  id: "ziro-campus-hostel"
+  name: "Ziro Campus Hostel"
+  support_email: "warden@zirocampus.edu"
+  timezone: "Asia/Kolkata"
+
+channels:
+  whatsapp_enabled: true
+  web_chat_enabled: true
+  default_country_code: "+91"
+
+sla_hours:
+  water: 4
+  electricity: 4
+  wifi: 6
+  food: 8
+  safety: 1
+  ragging: 1
+  harassment: 1
+
+human_approval_categories:
+  - safety
+  - ragging
+  - harassment
+
+staff_roster:
+  water: "STF-01"
+  electricity: "STF-02"
+  wifi: "STF-03"
+  food: "STF-04"
+  safety: "WRD-01"
+  ragging: "WRD-01"
+  harassment: "WRD-01"
